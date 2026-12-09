@@ -22,6 +22,11 @@ class CatClashGame {
         this.characterStyle = 'photo';
         this.touchMode = 'auto';
         this.currentTouchPlayer = 'kuro';
+        this.paused = false;
+        this._historyArmed = false;
+        this._ignorePop = false;
+        this._fromPop = false;
+        this.screenChrome = { top: 72, bottom: 0 };
         this.keyMappings = {
             kuro: {
                 'KeyW': () => this.moveCat('kuro', 0, -1, true),
@@ -137,6 +142,8 @@ class CatClashGame {
         this.initPhotoGallery();
         this.setupTouchControls();
         this.setupBattleHelp();
+        this.setupPause();
+        this.setupSystemBack();
         this.setupPlayTypeButtons();
         this.setupMenuAdvancedPanel();
         this.updateTouchControlsVisibility();
@@ -182,7 +189,84 @@ class CatClashGame {
         root.style.setProperty('--battle-info-top', m.isMobile ? `${Math.round(m.vh * 0.105)}px` : '54px');
 
         document.body.classList.toggle('is-mobile', m.isMobile);
+        document.body.classList.toggle('is-landscape', m.vw > m.vh);
         document.body.classList.toggle('is-short-screen', m.vh < 680);
+        this.fitTouchButtons();
+        this.measureBattleChrome();
+    }
+
+    clampTouchSize(size, viewportWidth, cap) {
+        const floor = viewportWidth < 330 ? 36 : 40;
+        if (!Number.isFinite(size) || size <= 0) return floor;
+        return Math.max(floor, Math.min(cap, Math.floor(size)));
+    }
+
+    fitTouchButtons() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const landscape = vw > vh;
+        const vs = this.gameMode === 'vs';
+        const insetX = landscape ? 28 : 16;
+        const gap = 4;
+        const innerW = Math.max(0, vw - insetX * 2);
+        const hudGuess = landscape ? 56 : 92;
+        const availH = Math.max(120, vh - hudGuess - (landscape ? 18 : 24));
+        let dpad = 48;
+
+        if (!vs) {
+            const s = Math.min(
+                Math.floor((innerW - 24) / 5),
+                Math.floor((availH - gap * 2) / 3)
+            );
+            dpad = this.clampTouchSize(s, vw, landscape ? (vh < 420 ? 52 : 64) : 72);
+        } else if (landscape) {
+            const cluster = Math.floor((innerW - 8) / 2);
+            const s = Math.min(
+                Math.floor((cluster - gap * 4) / 5),
+                Math.floor((availH - 18 - gap * 2) / 3)
+            );
+            dpad = this.clampTouchSize(s, vw, vh < 420 ? 48 : 60);
+        } else {
+            const cluster = Math.floor((innerW - 8) / 2);
+            const stackH = Math.max(160, vh * 0.46);
+            const s = Math.min(
+                Math.floor((cluster - gap * 2) / 3),
+                Math.floor((stackH - 18 - gap * 4) / 5)
+            );
+            dpad = this.clampTouchSize(s, vw, 56);
+        }
+
+        const root = document.documentElement;
+        root.style.setProperty('--touch-btn', `${dpad}px`);
+        root.style.setProperty('--touch-action', `${dpad}px`);
+        root.style.setProperty('--touch-pad', `${dpad}px`);
+        document.body.classList.toggle('touch-vs', vs);
+        document.body.classList.toggle('mode-ai', !vs);
+        document.body.classList.toggle('mode-vs', vs);
+
+        const rows = vs && !landscape ? 5 : 3;
+        this.screenChrome = {
+            top: hudGuess + (landscape ? 8 : 10),
+            bottom: dpad * rows + gap * (rows - 1) + (vs ? 22 : 8) + (landscape ? 10 : 14)
+        };
+    }
+
+    measureBattleChrome() {
+        const top = document.querySelector('.battle-topbar');
+        const hint = document.getElementById('action-hint');
+        const controls = document.querySelector('#battle-screen .touch-controls.visible');
+        if (!top) return;
+        const topRect = top.getBoundingClientRect();
+        let topEdge = topRect.bottom;
+        if (hint && getComputedStyle(hint).display !== 'none') {
+            topEdge = Math.max(topEdge, hint.getBoundingClientRect().bottom);
+        }
+        const dockTop = controls ? controls.getBoundingClientRect().top : window.innerHeight;
+        this.screenChrome = {
+            top: Math.max(0, topEdge + 6),
+            bottom: Math.max(0, window.innerHeight - dockTop + 4)
+        };
+        document.documentElement.style.setProperty('--hud-stack', `${Math.max(0, topRect.height + 6)}px`);
     }
 
     getProjectileWorldMetrics() {
@@ -315,7 +399,7 @@ class CatClashGame {
         document.body.classList.toggle('playtype-food', this.isFoodPlayType());
         document.body.classList.toggle('playtype-target', this.isTargetPlayType());
         if (!this.isBattlePlayType() && turnEl) {
-            turnEl.textContent = `${this.formatModeTimer(this.modeTimerRemaining)} · 黑茶${this.modeScores.kuro} : 茉莉${this.modeScores.shiro}`;
+            turnEl.textContent = `${this.formatModeTimer(this.modeTimerRemaining)} ${this.modeScores.kuro}:${this.modeScores.shiro}`;
         }
         if (badge && !this.isBattlePlayType()) {
             badge.textContent = this.playType === 'food' ? '🍖 抢食物' : '🎯 打耗子';
@@ -414,6 +498,7 @@ class CatClashGame {
         if (winner) audioManager.playVictorySound();
         else audioManager.playDefeatSound();
         setTimeout(() => {
+            this.state = 'result';
             this.uiManager.showMinigameResult(this.playType, this.modeScores, winner);
         }, 800);
     }
@@ -776,7 +861,10 @@ class CatClashGame {
         const h = this.worldHeight;
         const catW = this.layoutMetrics?.catSize || 160;
         const edge = scale === 1 ? 0.12 : scale === 2 ? 0.08 : 0.06;
-        const y = h * 0.5 - catW * 0.45;
+        const bounds = this.getPlayBounds();
+        const minY = bounds.minY;
+        const maxY = Math.max(minY, bounds.maxY - catW);
+        const y = Utils.clamp(h * 0.55 - catW * 0.5, minY, maxY);
         return {
             kuro: { x: w * edge, y },
             shiro: { x: w * (1 - edge) - catW, y }
@@ -789,11 +877,22 @@ class CatClashGame {
 
     getPlayBounds() {
         const pad = this.getWorldPadding();
+        const scale = this.mapScale || 1;
+        const chrome = this.screenChrome || { top: 0, bottom: 0 };
+        const top = Math.round((chrome.top || 0) * scale);
+        const bottom = Math.round((chrome.bottom || 0) * scale);
+        let minY = Math.max(Math.round(pad * 0.35), top);
+        let maxY = this.worldHeight - Math.max(Math.round(this.worldHeight * 0.04), bottom);
+        const catH = this.layoutMetrics?.catSize || 160;
+        if (maxY - minY < catH + 8) {
+            minY = Math.round(this.worldHeight * 0.16);
+            maxY = this.worldHeight - Math.round(this.worldHeight * 0.12);
+        }
         return {
             minX: pad,
             maxX: this.worldWidth - pad,
-            minY: Math.round(this.worldHeight * 0.2) + 30,
-            maxY: this.worldHeight - Math.round(this.worldHeight * 0.12)
+            minY,
+            maxY
         };
     }
 
@@ -866,6 +965,16 @@ class CatClashGame {
 
     setupEventListeners() {
         document.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape') {
+                const help = document.getElementById('battle-help-modal');
+                if (help?.classList.contains('open')) return;
+                if (this.state === 'battle' && this.isRunning) {
+                    if (this.paused) this.resumeGame();
+                    else this.pauseGame();
+                }
+                return;
+            }
+            if (this.paused || this.state !== 'battle') return;
             if (this.keys[e.code]) return;
             this.keys[e.code] = true;
             
@@ -873,6 +982,10 @@ class CatClashGame {
         });
 
         document.addEventListener('keyup', (e) => {
+            if (this.paused) {
+                this.keys[e.code] = false;
+                return;
+            }
             this.keys[e.code] = false;
             this.handleDirectionKeyUp(e.code);
             this.handleDefendKeyUp(e.code);
@@ -898,6 +1011,29 @@ class CatClashGame {
         state.direction = null;
     }
 
+    bindPointerPress(btn, onDown, onUp) {
+        if (!btn) return;
+        let activePointer = null;
+        const down = (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (this.paused || this.state !== 'battle') return;
+            if (activePointer !== null) return;
+            activePointer = e.pointerId;
+            e.preventDefault();
+            try { btn.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+            onDown();
+        };
+        const up = (e) => {
+            if (activePointer !== null && e.pointerId !== activePointer) return;
+            activePointer = null;
+            onUp();
+        };
+        btn.addEventListener('pointerdown', down);
+        btn.addEventListener('pointerup', up);
+        btn.addEventListener('pointercancel', up);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
     bindTouchMoveButton(selector, catId, { dir, dx, dy }, options = {}) {
         const btn = document.querySelector(selector);
         if (!btn) return;
@@ -905,40 +1041,22 @@ class CatClashGame {
         const resolveCatId = () => (options.useActivePlayer ? this.currentTouchPlayer : catId);
         let pressedCatId = null;
 
-        const onStart = (e) => {
-            e.preventDefault();
+        this.bindPointerPress(btn, () => {
             pressedCatId = resolveCatId();
             this.touchControls[pressedCatId][dir] = true;
             this.moveCat(pressedCatId, dx, dy, true);
-        };
-
-        const onEnd = (e) => {
-            e.preventDefault();
+        }, () => {
             const activeCatId = pressedCatId || resolveCatId();
             this.touchControls[activeCatId][dir] = false;
             this.handleTouchDirectionRelease(activeCatId, dir);
             pressedCatId = null;
-        };
-
-        btn.addEventListener('touchstart', onStart, { passive: false });
-        btn.addEventListener('touchend', onEnd, { passive: false });
-        btn.addEventListener('touchcancel', onEnd, { passive: false });
-        btn.addEventListener('mousedown', onStart);
-        btn.addEventListener('mouseup', onEnd);
-        btn.addEventListener('mouseleave', onEnd);
+        });
     }
 
     bindTouchTapButton(selector, onTap) {
         const btn = document.querySelector(selector);
         if (!btn) return;
-
-        const fire = (e) => {
-            e.preventDefault();
-            onTap();
-        };
-
-        btn.addEventListener('touchstart', fire, { passive: false });
-        btn.addEventListener('mousedown', fire);
+        this.bindPointerPress(btn, () => onTap(), () => {});
     }
 
     handleDefendKeyUp(code) {
@@ -965,12 +1083,7 @@ class CatClashGame {
                 pressedCatId = null;
             }
         };
-        btn.addEventListener('touchstart', (e) => { e.preventDefault(); setDefend(true); });
-        btn.addEventListener('touchend', (e) => { e.preventDefault(); setDefend(false); });
-        btn.addEventListener('touchcancel', (e) => { e.preventDefault(); setDefend(false); });
-        btn.addEventListener('mousedown', () => setDefend(true));
-        btn.addEventListener('mouseup', () => setDefend(false));
-        btn.addEventListener('mouseleave', () => setDefend(false));
+        this.bindPointerPress(btn, () => setDefend(true), () => setDefend(false));
     }
 
     updateDefendHold() {
@@ -1026,6 +1139,7 @@ class CatClashGame {
                 buttons.forEach(b => b.classList.remove('selected'));
                 btn.classList.add('selected');
                 this.gameMode = btn.dataset.mode;
+                this.fitTouchButtons();
                 
                 const difficultySection = document.querySelector('.difficulty-section');
                 if (this.gameMode === 'ai') {
@@ -1092,7 +1206,7 @@ class CatClashGame {
             shouldShow = this.isTouchDevice();
         }
 
-        const gameScreen = document.getElementById('game-screen');
+        const gameScreen = document.getElementById('battle-screen');
 
         // 人机模式茉莉由 AI 驱动：隐藏茉莉页签，避免触屏和 AI 抢同一只猫
         const shiroTab = document.querySelector('.touch-tab.shiro-tab');
@@ -1124,6 +1238,10 @@ class CatClashGame {
             twoPlayerControls.classList.remove('visible');
             gameScreen?.classList.remove('touch-battle');
         }
+        requestAnimationFrame(() => {
+            this.measureBattleChrome();
+            (this.cats || []).forEach((cat) => this.clampCatToWorld(cat));
+        });
     }
 
     isTouchDevice() {
@@ -1270,8 +1388,110 @@ class CatClashGame {
         }
     }
 
+    setupPause() {
+        document.getElementById('battle-pause-btn')?.addEventListener('click', () => this.pauseGame());
+        document.getElementById('pause-resume')?.addEventListener('click', () => this.resumeGame());
+        document.getElementById('battle-pause-backdrop')?.addEventListener('click', () => this.resumeGame());
+        document.getElementById('pause-menu')?.addEventListener('click', () => this.showMenu());
+        document.getElementById('pause-mute')?.addEventListener('click', () => {
+            if (typeof toggleMute === 'function') toggleMute();
+        });
+    }
+
+    setPauseModal(open) {
+        const modal = document.getElementById('battle-pause-modal');
+        if (!modal) return;
+        modal.classList.toggle('open', !!open);
+        modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+        const muteBtn = document.getElementById('pause-mute');
+        if (muteBtn && window.audioManager) {
+            muteBtn.textContent = audioManager.isMuted ? '音效：关' : '音效：开';
+        }
+    }
+
+    pauseGame() {
+        if (this.state !== 'battle' || !this.isRunning || this.paused) return;
+        this.paused = true;
+        this.releaseTouchInput();
+        this.keys = {};
+        this.setPauseModal(true);
+    }
+
+    resumeGame() {
+        if (!this.paused) return;
+        this.paused = false;
+        this.lastTime = performance.now();
+        this.setPauseModal(false);
+    }
+
+    releaseTouchInput() {
+        this.touchControls = {
+            kuro: { up: false, down: false, left: false, right: false },
+            shiro: { up: false, down: false, left: false, right: false }
+        };
+        this.touchDefendHeld = { kuro: false, shiro: false };
+        ['kuro', 'shiro'].forEach((id) => {
+            if (this.fastMoveState?.[id]) {
+                this.fastMoveState[id].active = false;
+                this.fastMoveState[id].direction = null;
+            }
+            const cat = this.cats?.find((c) => c.id === id);
+            if (cat?.isDefending && typeof cat.releaseDefend === 'function') cat.releaseDefend();
+        });
+    }
+
+    setupSystemBack() {
+        window.addEventListener('popstate', () => {
+            if (this._ignorePop) {
+                this._ignorePop = false;
+                return;
+            }
+            this._historyArmed = false;
+            if (this.handleSystemBack()) this.armHistory();
+        });
+    }
+
+    armHistory() {
+        if (this._historyArmed) return;
+        history.pushState({ catClash: 'screen' }, '');
+        this._historyArmed = true;
+    }
+
+    disarmHistory() {
+        if (!this._historyArmed) return;
+        this._ignorePop = true;
+        this._historyArmed = false;
+        history.back();
+    }
+
+    handleSystemBack() {
+        const help = document.getElementById('battle-help-modal');
+        if (help?.classList.contains('open')) {
+            help.classList.remove('open');
+            help.setAttribute('aria-hidden', 'true');
+            return true;
+        }
+        if (this.paused) {
+            this._fromPop = true;
+            this.showMenu();
+            this._fromPop = false;
+            return false;
+        }
+        if (this.state === 'result' || (this.state === 'battle' && !this.isRunning)) {
+            this._fromPop = true;
+            this.showMenu();
+            this._fromPop = false;
+            return false;
+        }
+        if (this.state === 'battle') {
+            this.pauseGame();
+            return true;
+        }
+        return false;
+    }
+
     handleKeyPress(code) {
-        if (this.state !== 'battle') return;
+        if (this.state !== 'battle' || this.paused) return;
 
         const mappings = { ...this.keyMappings.kuro, ...this.keyMappings.shiro };
         if (mappings[code]) {
@@ -1281,10 +1501,14 @@ class CatClashGame {
 
     showMenu() {
         this.state = 'menu';
+        this.paused = false;
+        this.releaseTouchInput();
+        this.setPauseModal(false);
         this.playType = this.playType || 'battle';
         this.uiManager.showScreen('menu');
         document.body.classList.remove('minigame-mode');
-        document.getElementById('game-screen')?.classList.remove('touch-battle');
+        document.getElementById('battle-screen')?.classList.remove('touch-battle');
+        if (!this._fromPop) this.disarmHistory();
 
         if (this.animationId) {
             cancelAnimationFrame(this.animationId);
@@ -1294,6 +1518,8 @@ class CatClashGame {
 
     start() {
         this.state = 'battle';
+        this.paused = false;
+        this.setPauseModal(false);
         this.uiManager.showScreen('battle');
         this.setSceneBackgroundMode(this.sceneBackgroundMode, true);
 
@@ -1319,19 +1545,29 @@ class CatClashGame {
                 ? '打耗子开始！用暗器消灭更多耗子'
                 : '战斗开始！';
         this.uiManager.showMessage(startMsg, 2000);
+        this.armHistory();
         this.updateTouchControlsVisibility();
+        const touchOn = this.touchMode === 'enabled' || (this.touchMode !== 'disabled' && this.isTouchDevice());
 
         if (this.isFoodPlayType()) {
-            this.uiManager.updateActionHint('90秒抢食物 · 猫草黑茶-2茉莉+2 · 塑料袋黑茶+2茉莉-2');
+            this.uiManager.updateActionHint(touchOn
+                ? '左下移动抢食物 · 右下攻击 · ⏸ 暂停'
+                : '90秒抢食物 · 猫草黑茶-2茉莉+2 · 塑料袋黑茶+2茉莉-2');
             if (this.gameMode === 'ai') this.uiManager.updateDifficultyBadge(this.difficulty);
         } else if (this.isTargetPlayType()) {
-            this.uiManager.updateActionHint('90秒打耗子 · U/小键盘0 暗器 · 小心反噬鼠');
+            this.uiManager.updateActionHint(touchOn
+                ? '右下暗器打耗子 · 左下走位 · ⏸ 暂停'
+                : '90秒打耗子 · U/小键盘0 暗器 · 小心反噬鼠');
             if (this.gameMode === 'ai') this.uiManager.updateDifficultyBadge(this.difficulty);
         } else if (this.gameMode === 'ai') {
-            this.uiManager.updateActionHint('黑茶：WASD移动 | J攻击 U暗器 | K防御 L技能');
+            this.uiManager.updateActionHint(touchOn
+                ? '左下移动 · 右下攻击/暗器/防御/技能'
+                : '黑茶：WASD移动 | J攻击 U暗器 | K防御 L技能');
             this.uiManager.updateDifficultyBadge(this.difficulty);
         } else {
-            this.uiManager.updateActionHint('玩家1(WASD/JKL/U) vs 玩家2(方向键/小键盘1023)');
+            this.uiManager.updateActionHint(touchOn
+                ? '左右各一套方向和技能 · ⏸ 暂停'
+                : '玩家1(WASD/JKL/U) vs 玩家2(方向键/小键盘1023)');
             const difficultyBadge = document.getElementById('difficulty-badge');
             if (difficultyBadge) {
                 difficultyBadge.textContent = '🎮 双人对战';
@@ -1425,6 +1661,9 @@ class CatClashGame {
             }
 
             setTimeout(() => {
+                this.state = 'result';
+                this.paused = false;
+                this.setPauseModal(false);
                 this.uiManager.showResult(winner, this.battleSystem.roundWins);
             }, 1500);
         };
@@ -1833,7 +2072,7 @@ class CatClashGame {
         const deltaTime = currentTime - this.lastTime;
         this.lastTime = currentTime;
 
-        this.update(deltaTime);
+        if (!this.paused) this.update(deltaTime);
         this.render();
 
         this.animationId = requestAnimationFrame((time) => this.gameLoop(time));

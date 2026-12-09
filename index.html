@@ -186,18 +186,19 @@
                     </div>
                 </div>
 
-                <button class="btn-mute" id="btn-mute" onclick="toggleMute()">
-                    <span id="mute-icon">🔊</span>
-                    <span id="mute-text">音效：开</span>
-                </button>
                 </div>
 
+                <div class="menu-actions">
                 <button class="btn-start" onclick="game.start()">
                     <span class="btn-text">开始战斗</span>
                     <span class="btn-sparkle">✨</span>
                 </button>
-
-                <button class="btn-fullscreen" id="btn-fullscreen-menu" onclick="toggleFullscreen()">⛶ 全屏游玩</button>
+                <button class="btn-mute" id="btn-mute" type="button" onclick="toggleMute()">
+                    <span id="mute-icon">🔊</span>
+                    <span id="mute-text">音效：开</span>
+                </button>
+                <button class="btn-fullscreen" id="btn-fullscreen-menu" type="button" onclick="toggleFullscreen()">⛶ 全屏游玩</button>
+                </div>
 
 <div class="controls-hint">
                     <div class="hint-section">
@@ -220,8 +221,7 @@
                 <div class="battle-overlay"></div>
             </div>
             
-            <!-- 顶部UI -->
-            <div class="battle-ui top-ui">
+            <header class="battle-topbar">
                 <div class="player-stats kuro-stats">
                     <div class="player-name">
                         <span class="cat-icon">🖤</span>
@@ -239,7 +239,12 @@
                         </div>
                     </div>
                 </div>
-                
+
+                <div class="battle-center">
+                    <div class="turn-indicator">第<span id="turn-count">1（0:0）</span>局</div>
+                    <button type="button" class="battle-pause-btn" id="battle-pause-btn" title="暂停" aria-label="暂停">⏸</button>
+                </div>
+
                 <div class="player-stats shiro-stats">
                     <div class="player-name">
                         <span>茉莉</span>
@@ -258,26 +263,8 @@
                         </div>
                     </div>
                 </div>
-            </div>
-            
-            <!-- 中间信息 + 顶部工具条（场景/模式，避免挡住触屏） -->
-            <div class="battle-info">
-                <div class="battle-info-header">
-                    <div class="battle-info-side battle-info-side-left">
-                        <div class="battle-scene-toggle" id="battle-scene-toggle" title="切换场景风格">
-                            <button type="button" class="battle-scene-btn active" id="battle-scene-painted" title="手绘场景">🎨</button>
-                            <button type="button" class="battle-scene-btn" id="battle-scene-photo" title="真实场景">📸</button>
-                        </div>
-                    </div>
-                    <div class="turn-indicator">第 <span id="turn-count">1（0:0）</span> 局 · 三局两胜</div>
-                    <div class="battle-info-side battle-info-side-right">
-                        <div class="difficulty-badge" id="difficulty-badge">🌸 挑战模式</div>
-                    </div>
-                </div>
-                <div class="action-hint" id="action-hint">准备好了吗？</div>
-            </div>
-
-            <div class="battle-ui bottom-ui"></div>
+            </header>
+            <div class="action-hint" id="action-hint">准备好了吗？</div>
 
             <!-- 触屏：单人左下方向 / 右下技能；双人各一套占左下、右下 -->
             <div class="touch-controls single-player" id="single-player-controls">
@@ -298,10 +285,10 @@
                 </div>
                 <div class="touch-corner touch-corner-right">
                     <div class="touch-actions">
-                        <button type="button" class="touch-btn attack-btn">⚔️ 攻击</button>
-                        <button type="button" class="touch-btn projectile-btn">🎯 暗器</button>
-                        <button type="button" class="touch-btn defend-btn">🛡️ 防御</button>
-                        <button type="button" class="touch-btn skill-btn">✨ 技能</button>
+                        <button type="button" class="touch-btn attack-btn" aria-label="攻击"><span class="touch-glyph">⚔️</span><span class="touch-label">攻击</span></button>
+                        <button type="button" class="touch-btn projectile-btn" aria-label="暗器"><span class="touch-glyph">🎯</span><span class="touch-label">暗器</span></button>
+                        <button type="button" class="touch-btn defend-btn" aria-label="防御"><span class="touch-glyph">🛡️</span><span class="touch-label">防御</span></button>
+                        <button type="button" class="touch-btn skill-btn" aria-label="技能"><span class="touch-glyph">✨</span><span class="touch-label">技能</span></button>
                     </div>
                 </div>
             </div>
@@ -320,10 +307,10 @@
                             <button type="button" class="touch-btn move-down-p1">⬇️</button>
                         </div>
                         <div class="touch-actions">
-                            <button type="button" class="touch-btn attack-btn-p1">⚔️ 攻击</button>
-                            <button type="button" class="touch-btn projectile-btn-p1">🎯 暗器</button>
-                            <button type="button" class="touch-btn defend-btn-p1">🛡️ 防御</button>
-                            <button type="button" class="touch-btn skill-btn-p1">✨ 技能</button>
+                            <button type="button" class="touch-btn attack-btn-p1" aria-label="攻击"><span class="touch-glyph">⚔️</span><span class="touch-label">攻击</span></button>
+                            <button type="button" class="touch-btn projectile-btn-p1" aria-label="暗器"><span class="touch-glyph">🎯</span><span class="touch-label">暗器</span></button>
+                            <button type="button" class="touch-btn defend-btn-p1" aria-label="防御"><span class="touch-glyph">🛡️</span><span class="touch-label">防御</span></button>
+                            <button type="button" class="touch-btn skill-btn-p1" aria-label="技能"><span class="touch-glyph">✨</span><span class="touch-label">技能</span></button>
                         </div>
                     </div>
                 </div>
@@ -331,10 +318,10 @@
                     <div class="player-label">🤍 茉莉</div>
                     <div class="touch-cluster touch-cluster-mirror">
                         <div class="touch-actions">
-                            <button type="button" class="touch-btn attack-btn-p2">⚔️ 攻击</button>
-                            <button type="button" class="touch-btn projectile-btn-p2">🎯 暗器</button>
-                            <button type="button" class="touch-btn defend-btn-p2">🛡️ 防御</button>
-                            <button type="button" class="touch-btn skill-btn-p2">✨ 技能</button>
+                            <button type="button" class="touch-btn attack-btn-p2" aria-label="攻击"><span class="touch-glyph">⚔️</span><span class="touch-label">攻击</span></button>
+                            <button type="button" class="touch-btn projectile-btn-p2" aria-label="暗器"><span class="touch-glyph">🎯</span><span class="touch-label">暗器</span></button>
+                            <button type="button" class="touch-btn defend-btn-p2" aria-label="防御"><span class="touch-glyph">🛡️</span><span class="touch-label">防御</span></button>
+                            <button type="button" class="touch-btn skill-btn-p2" aria-label="技能"><span class="touch-glyph">✨</span><span class="touch-label">技能</span></button>
                         </div>
                         <div class="touch-direction">
                             <button type="button" class="touch-btn move-up-p2">⬆️</button>
@@ -355,9 +342,27 @@
             <!-- 消息提示 -->
             <div class="battle-message" id="battle-message"></div>
 
-            <button type="button" class="battle-help-btn" id="battle-help-btn" title="游戏规则" aria-label="游戏规则帮助">?</button>
-            <button type="button" class="battle-fullscreen-btn" id="battle-fullscreen-btn" onclick="toggleFullscreen()" title="全屏" aria-label="切换全屏">⛶</button>
-            <div class="rotate-hint" id="rotate-hint">📱 横屏 + 全屏体验更好，点右上角 ⛶ 进入全屏</div>
+            <div class="battle-pause-modal" id="battle-pause-modal" aria-hidden="true">
+                <div class="battle-pause-backdrop" id="battle-pause-backdrop"></div>
+                <div class="battle-pause-panel" role="dialog" aria-labelledby="battle-pause-title">
+                    <h2 class="battle-pause-title" id="battle-pause-title">暂停</h2>
+                    <div class="difficulty-badge" id="difficulty-badge">挑战</div>
+                    <p class="pause-note">返回键：战斗中暂停，暂停后再按回到菜单。菜单里再按才会退出。</p>
+                    <div class="pause-main">
+                        <button type="button" class="pause-action primary" id="pause-resume">继续</button>
+                        <button type="button" class="pause-action" id="pause-menu">返回菜单</button>
+                    </div>
+                    <button type="button" class="pause-action" id="pause-mute">音效：开</button>
+                    <div class="pause-secondary">
+                        <div class="battle-scene-toggle" id="battle-scene-toggle" title="切换场景风格">
+                            <button type="button" class="battle-scene-btn active" id="battle-scene-painted" title="手绘场景" aria-label="手绘场景">🎨 手绘</button>
+                            <button type="button" class="battle-scene-btn" id="battle-scene-photo" title="真实场景" aria-label="真实场景">📸 实景</button>
+                        </div>
+                        <button type="button" class="battle-fullscreen-btn" id="battle-fullscreen-btn" onclick="toggleFullscreen()">全屏</button>
+                        <button type="button" class="battle-help-btn" id="battle-help-btn" title="游戏规则" aria-label="游戏规则帮助">规则</button>
+                    </div>
+                </div>
+            </div>
 
             <div class="battle-help-modal" id="battle-help-modal" aria-hidden="true">
                 <div class="battle-help-backdrop" id="battle-help-backdrop"></div>
@@ -435,7 +440,7 @@
                         </section>
                         <section>
                             <h3>触屏提示</h3>
-                            <p>菜单里可设「触屏模式」。单人：左下方向、右下技能，顶部可切换控制黑茶或茉莉；双人：左右下角各一套按键。</p>
+                            <p>单人：左下方向，右下攻击、暗器、防御、技能。双人：左右各一套。按钮避开屏幕边缘，免得和系统返回手势抢。点「⏸」或按返回键暂停；暂停后再按返回回到菜单。音效、场景和全屏在暂停页里。</p>
                         </section>
                     </div>
                 </div>
@@ -515,12 +520,15 @@
             const icon = document.getElementById('mute-icon');
             const text = document.getElementById('mute-text');
 
+            const pauseMute = document.getElementById('pause-mute');
             if (isMuted) {
                 icon.textContent = '🔇';
                 text.textContent = '音效：关';
+                if (pauseMute) pauseMute.textContent = '音效：关';
             } else {
                 icon.textContent = '🔊';
                 text.textContent = '音效：开';
+                if (pauseMute) pauseMute.textContent = '音效：开';
                 audioManager.init();
             }
         }

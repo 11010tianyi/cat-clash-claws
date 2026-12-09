@@ -110,7 +110,9 @@ cp "$apk_src" "$asset_path"
 notes=$(cat <<EOF
 猫猫对战（cat-clash-claws）${tag} 的 Android debug APK。
 
-这是可以直接安装试玩的 debug 包，包名 \`com.tianyi.catclashclaws\`，应用名「猫猫对战」。不是用于上架的正式签名包。
+这是可以直接安装试玩的 debug 包，包名 \`com.tianyi.catclashclaws\`，应用名「猫猫对战」。签名沿用仓库里的 debug keystore，覆盖安装不会因为证书变了而失败。不是用于上架的正式签名包。
+
+手机上这一版：方向键和攻击键放在拇指区，并离开系统返回手势；血条不再压住按钮；返回键先暂停，再按才回菜单。
 
 - 版本标签：\`${tag}\`
 - 附件：\`${asset}\`
