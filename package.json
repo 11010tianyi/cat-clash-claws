@@ -23,7 +23,7 @@
     "android:apk": "bun run android:sync && cd android && ./gradlew assembleDebug",
     "android:sync": "bun run build:mobile && cap sync android",
     "build:mobile": "node scripts/build-mobile.mjs",
-    "capacitor:sync:after": "node scripts/apply-icon.mjs && node scripts/apply-signing.mjs && node scripts/apply-maven-mirror.mjs",
+    "capacitor:sync:after": "node scripts/apply-icon.mjs && node scripts/apply-signing.mjs && node scripts/apply-maven-mirror.mjs && node scripts/apply-edge-to-edge.mjs",
     "mobile:sync": "bun run build:mobile && cap sync"
   },
   "type": "module",
