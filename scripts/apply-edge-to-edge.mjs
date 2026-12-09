@@ -23,28 +23,31 @@ function walk(dir, out = []) {
 
 const files = walk(androidDir);
 
+const themeItems = [
+  ["android:statusBarColor", "@android:color/transparent"],
+  ["android:navigationBarColor", "@android:color/transparent"],
+  ["android:windowLayoutInDisplayCutoutMode", "shortEdges"],
+  ["android:enforceStatusBarContrast", "false"],
+  ["android:enforceNavigationBarContrast", "false"],
+];
+
 for (const file of files) {
   if (!file.endsWith("styles.xml") && !file.endsWith("themes.xml")) continue;
-  let xml = readFileSync(file, "utf8");
+  const xml = readFileSync(file, "utf8");
   if (!xml.includes("AppTheme")) continue;
-  const items = [
-    ["android:statusBarColor", "@android:color/transparent"],
-    ["android:navigationBarColor", "@android:color/transparent"],
-    ["android:windowLayoutInDisplayCutoutMode", "shortEdges"],
-    ["android:enforceStatusBarContrast", "false"],
-    ["android:enforceNavigationBarContrast", "false"],
-  ];
   let changed = false;
-  for (const [name, value] of items) {
-    if (xml.includes(name)) continue;
-    xml = xml.replace(
-      /(<style[^>]*name="AppTheme[^"]*"[^>]*>)/,
-      `$1\n        <item name="${name}">${value}</item>`
-    );
-    changed = true;
-  }
+  const next = xml.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/g, (full, attrs, body) => {
+    if (!/name="AppTheme/.test(attrs)) return full;
+    let updated = body;
+    for (const [name, value] of themeItems) {
+      if (updated.includes(`name="${name}"`)) continue;
+      updated += `\n        <item name="${name}">${value}</item>`;
+      changed = true;
+    }
+    return `<style${attrs}>${updated}\n    </style>`;
+  });
   if (changed) {
-    writeFileSync(file, xml);
+    writeFileSync(file, next);
     console.log(`[apply-edge-to-edge] Updated ${path.relative(root, file)}`);
   }
 }
@@ -83,15 +86,22 @@ if (kotlinActivity) {
     } else if (!src.includes("import androidx.core.view.WindowCompat;")) {
       src = src.replace(/^(package .+;\n)/, "$1import androidx.core.view.WindowCompat;\n");
     }
-    if (src.includes("void onCreate")) {
+    const emptyClass = /public class MainActivity extends BridgeActivity \{\s*\}/;
+    if (emptyClass.test(src)) {
+      src = src.replace(
+        emptyClass,
+        `public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    }
+}`
+      );
+    } else if (src.includes("void onCreate")) {
       src = src.replace(
         /super\.onCreate\(([^)]*)\);/,
         "super.onCreate($1);\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
-      );
-    } else {
-      src = src.replace(
-        /class MainActivity[^{]*\{/,
-        `class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n    }`
       );
     }
     writeFileSync(javaActivity, src);
