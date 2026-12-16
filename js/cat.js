@@ -726,6 +726,14 @@ class Cat {
             window.game.clampCatToWorld(this);
         }
 
+        if (amount > 0 && typeof window.game?.noteImpact === 'function') {
+            window.game.noteImpact(
+                this.x + this.width / 2,
+                this.y + this.height * 0.42,
+                damageKind
+            );
+        }
+
         return amount;
     }
 
@@ -1172,9 +1180,9 @@ class Cat {
 
     drawShadow(ctx) {
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillStyle = 'rgba(42, 24, 16, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(0, this.height / 2 - 5, 50, 15, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, this.height / 2 - 2, 58, 16, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
     }
