@@ -27,6 +27,8 @@ class CatClashGame {
         this._ignorePop = false;
         this._fromPop = false;
         this.screenChrome = { top: 72, bottom: 0 };
+        this.impacts = [];
+        this.hitStopUntil = 0;
         this.keyMappings = {
             kuro: {
                 'KeyW': () => this.moveCat('kuro', 0, -1, true),
@@ -360,6 +362,18 @@ class CatClashGame {
         this.updatePlayTypeMenuUI();
     }
 
+    syncHelpForPlayType() {
+        const type = this.playType || 'battle';
+        document.querySelectorAll('.battle-help-body [data-help]').forEach((el) => {
+            const kinds = el.dataset.help.split(/\s+/);
+            el.hidden = !kinds.includes(type);
+        });
+        const title = document.getElementById('battle-help-title');
+        if (title) {
+            title.textContent = type === 'food' ? '抢食物规则' : type === 'target' ? '打耗子规则' : '对战规则';
+        }
+    }
+
     updatePlayTypeMenuUI() {
         const startBtn = document.querySelector('.btn-start .btn-text');
         const hints = document.querySelectorAll('.controls-hint .hint-section p');
@@ -377,8 +391,12 @@ class CatClashGame {
             } else if (this.playType === 'target') {
                 hints[0].textContent = 'W A S D 移动 | U 暗器打耗子（J 也会发射暗器）';
                 hints[1].textContent = '方向键移动 | 小键盘0/1 暗器 | 注意反噬鼠！';
+            } else {
+                hints[0].textContent = 'W A S D 移动 | J 攻击 | U 暗器 | K 防御 | L 技能';
+                hints[1].textContent = '↑ ↓ ← → 移动 | 小键盘1 攻击 | 小键盘0 暗器 | 小键盘2 防御 | 小键盘3 技能（无小键盘可用主键盘 1 / 0 / 2 / 3）';
             }
         }
+        this.syncHelpForPlayType();
     }
 
     isBattlePlayType() { return this.playType === 'battle'; }
@@ -881,7 +899,7 @@ class CatClashGame {
         const chrome = this.screenChrome || { top: 0, bottom: 0 };
         const top = Math.round((chrome.top || 0) * scale);
         const bottom = Math.round((chrome.bottom || 0) * scale);
-        let minY = Math.max(Math.round(pad * 0.35), top);
+        let minY = Math.max(Math.round(pad * 0.35), top + Math.round(14 * scale));
         let maxY = this.worldHeight - Math.max(Math.round(this.worldHeight * 0.04), bottom);
         const catH = this.layoutMetrics?.catSize || 160;
         if (maxY - minY < catH + 8) {
@@ -1258,6 +1276,7 @@ class CatClashGame {
         if (!openBtn || !modal) return;
 
         const open = () => {
+            this.syncHelpForPlayType();
             modal.classList.add('open');
             modal.setAttribute('aria-hidden', 'false');
         };
@@ -1521,6 +1540,9 @@ class CatClashGame {
         this.paused = false;
         this.setPauseModal(false);
         this.uiManager.showScreen('battle');
+        this.uiManager._announcedRound = null;
+        this.impacts = [];
+        this.hitStopUntil = 0;
         this.setSceneBackgroundMode(this.sceneBackgroundMode, true);
 
         if (this.playType === 'food') {
@@ -2072,7 +2094,13 @@ class CatClashGame {
         const deltaTime = currentTime - this.lastTime;
         this.lastTime = currentTime;
 
-        if (!this.paused) this.update(deltaTime);
+        this.decayImpacts(deltaTime);
+        let simDelta = deltaTime;
+        if (this.hitStopUntil && currentTime < this.hitStopUntil) {
+            simDelta = Math.min(deltaTime, 2.5);
+        }
+
+        if (!this.paused) this.update(simDelta);
         this.render();
 
         this.animationId = requestAnimationFrame((time) => this.gameLoop(time));
@@ -2700,6 +2728,54 @@ class CatClashGame {
         }
     }
 
+    noteImpact(x, y, kind = 'melee') {
+        if (!this.impacts) this.impacts = [];
+        this.impacts.push({ x, y, life: 1, kind });
+        if (this.impacts.length > 14) this.impacts.shift();
+        const hold = kind === 'skill' ? 80 : 48;
+        this.hitStopUntil = Math.max(this.hitStopUntil || 0, performance.now() + hold);
+        const screen = document.getElementById('battle-screen');
+        if (screen) {
+            screen.classList.add('just-hit');
+            clearTimeout(this._hitFlashTimer);
+            this._hitFlashTimer = setTimeout(() => screen.classList.remove('just-hit'), 160);
+        }
+    }
+
+    decayImpacts(deltaTime) {
+        if (!this.impacts || this.impacts.length === 0) return;
+        const step = (deltaTime || 16.67) / 260;
+        this.impacts = this.impacts.filter((hit) => {
+            hit.life -= step;
+            return hit.life > 0;
+        });
+    }
+
+    renderImpacts() {
+        if (!this.impacts || !this.ctx) return;
+        const ctx = this.ctx;
+        for (const hit of this.impacts) {
+            const alpha = Math.max(0, hit.life);
+            ctx.save();
+            ctx.translate(hit.x, hit.y);
+            ctx.globalAlpha = alpha;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = hit.kind === 'projectile'
+                ? 'rgba(212, 168, 74, 0.95)'
+                : 'rgba(255, 244, 230, 0.95)';
+            for (let i = 0; i < 3; i++) {
+                ctx.save();
+                ctx.rotate(-0.5 + i * 0.85);
+                ctx.beginPath();
+                ctx.arc(8, 0, 16 + i * 9, -0.9, 0.65);
+                ctx.stroke();
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+    }
+
     render() {
         if (!this.ctx) return;
 
@@ -2738,6 +2814,7 @@ class CatClashGame {
         this.renderFood();
         this.renderRats();
         this.renderCats();
+        this.renderImpacts();
         this.renderAllProjectiles();
         this.renderBlockedProjectileDebris(this.ctx);
         this.ctx.restore();

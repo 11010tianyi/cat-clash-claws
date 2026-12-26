@@ -39,45 +39,19 @@ class UIManager {
     }
 
     initMenuBackground() {
-        const bubblesContainer = document.querySelector('.floating-bubbles');
-        if (bubblesContainer) {
-            for (let i = 0; i < 12; i++) {
-                const bubble = document.createElement('div');
-                bubble.className = 'bubble';
-                bubble.style.left = `${Math.random() * 100}%`;
-                bubble.style.width = `${20 + Math.random() * 40}px`;
-                bubble.style.height = bubble.style.width;
-                bubble.style.animationDuration = `${8 + Math.random() * 12}s`;
-                bubble.style.animationDelay = `${Math.random() * 10}s`;
-                bubblesContainer.appendChild(bubble);
-            }
-        }
-        
         const petalsContainer = document.querySelector('.falling-petals-container');
-        if (petalsContainer) {
-            const petalEmojis = ['🌸', '🌺', '🌷', '💮', '✿', '❀'];
-            for (let i = 0; i < 15; i++) {
-                const petal = document.createElement('div');
-                petal.className = 'petal';
-                petal.textContent = petalEmojis[Math.floor(Math.random() * petalEmojis.length)];
-                petal.style.left = `${Math.random() * 100}%`;
-                petal.style.fontSize = `${16 + Math.random() * 12}px`;
-                petal.style.animationDuration = `${6 + Math.random() * 8}s`;
-                petal.style.animationDelay = `${Math.random() * 10}s`;
-                petalsContainer.appendChild(petal);
-            }
-        }
-        
-        const starsContainer = document.querySelector('.stars');
-        if (starsContainer) {
-            for (let i = 0; i < 30; i++) {
-                const star = document.createElement('div');
-                star.className = 'star';
-                star.style.left = `${Math.random() * 100}%`;
-                star.style.top = `${Math.random() * 60}%`;
-                star.style.animationDelay = `${Math.random() * 2}s`;
-                starsContainer.appendChild(star);
-            }
+        if (!petalsContainer) return;
+        for (let i = 0; i < 18; i++) {
+            const petal = document.createElement('span');
+            petal.className = 'petal ink-petal';
+            petal.style.left = `${Math.random() * 100}%`;
+            const size = 8 + Math.random() * 10;
+            petal.style.width = `${size}px`;
+            petal.style.height = `${size * 1.35}px`;
+            petal.style.animationDuration = `${9 + Math.random() * 8}s`;
+            petal.style.animationDelay = `${Math.random() * 12}s`;
+            petal.style.opacity = `${0.55 + Math.random() * 0.4}`;
+            petalsContainer.appendChild(petal);
         }
     }
 
@@ -115,6 +89,7 @@ class UIManager {
             }
             
             hpTextElement.textContent = `${Math.ceil(cat.hp)}/${cat.maxHp}`;
+            hpElement.closest('.player-stats')?.classList.toggle('hp-low', hpPercent <= 28);
         }
     }
 
@@ -135,6 +110,30 @@ class UIManager {
         if (this.elements.turnCount) {
             this.elements.turnCount.textContent = `${round}（${roundWins.kuro}:${roundWins.shiro}）`;
         }
+        if (this._announcedRound !== round) {
+            this._announcedRound = round;
+            this.showRoundCall(round);
+        }
+    }
+
+    showRoundCall(round) {
+        const el = document.getElementById('round-call');
+        if (!el) return;
+        const game = window.game;
+        const names = ['', '一', '二', '三', '四', '五'];
+        let text = `第${names[round] || round}局`;
+        if (game?.isFoodPlayType?.()) text = '抢食物';
+        else if (game?.isTargetPlayType?.()) text = '打耗子';
+        el.textContent = text;
+        el.hidden = false;
+        el.classList.remove('show');
+        void el.offsetWidth;
+        el.classList.add('show');
+        clearTimeout(this._roundCallTimer);
+        this._roundCallTimer = setTimeout(() => {
+            el.classList.remove('show');
+            el.hidden = true;
+        }, 1200);
     }
 
     updateActionHint(text) {

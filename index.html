@@ -14,9 +14,8 @@
         <!-- 开始界面 -->
         <div id="menu-screen" class="screen active">
             <div class="menu-bg">
-                <div class="floating-bubbles"></div>
+                <div class="tea-wash" aria-hidden="true"></div>
                 <div class="falling-petals-container"></div>
-                <div class="stars"></div>
             </div>
             <div class="menu-content">
                 <h1 class="game-title">
@@ -24,7 +23,7 @@
                     猫猫对战
                     <span class="title-decoration">✦</span>
                 </h1>
-                <p class="game-subtitle">Cat Clash Claws</p>
+                <p class="game-subtitle">黑茶对茉莉 · 一席茶，三局胜</p>
                 
                 <div class="mode-section">
                     <h3 class="mode-title">🎮 游戏模式</h3>
@@ -265,6 +264,7 @@
                 </div>
             </header>
             <div class="action-hint" id="action-hint">准备好了吗？</div>
+            <div class="round-call" id="round-call" hidden></div>
 
             <!-- 触屏：单人左下方向 / 右下技能；双人各一套占左下、右下 -->
             <div class="touch-controls single-player" id="single-player-controls">
@@ -370,9 +370,26 @@
                     <button type="button" class="battle-help-close" id="battle-help-close" aria-label="关闭">×</button>
                     <h2 class="battle-help-title" id="battle-help-title">📖 游戏规则</h2>
                     <div class="battle-help-body">
-                        <section>
+                        <section data-help="battle">
                             <h3>胜利条件</h3>
-                            <p>三局两胜。先把对方生命值打到 0 并赢下当前小局的一方得分；先拿到 2 局胜利者赢得整场比赛。</p>
+                            <p>三局两胜。先把对方生命值打到 0 并赢下当前小局的一方得分；先拿到 2 局胜利者赢得整场比赛。双方同时倒下只平这一小局，整场比分不变。</p>
+                        </section>
+                        <section data-help="food">
+                            <h3>抢食物 · 90 秒</h3>
+                            <p>比的是分数，不是血量。时间到，分高的一方赢。</p>
+                            <ul>
+                                <li>普通食物：双方都 +1 分。</li>
+                                <li>猫草：黑茶 −2，茉莉 +2。</li>
+                                <li>塑料袋：黑茶 +2，茉莉 −2。</li>
+                            </ul>
+                        </section>
+                        <section data-help="target">
+                            <h3>打耗子 · 90 秒</h3>
+                            <p>用暗器打移动的耗子，积分高的一方赢。隐身鼠很淡，但仍有一圈轮廓。</p>
+                            <ul>
+                                <li>普通鼠按种类给分。反噬鼠被打中会反扣约 10 点生命，但最多扣到剩 1 点，不会把猫打死锁在原地。</li>
+                                <li>近战键在这个模式里也会改发暗器。</li>
+                            </ul>
                         </section>
                         <section>
                             <h3>🖤 黑茶（玩家1 / 人机模式由你操控）</h3>
@@ -404,7 +421,7 @@
                             </ol>
                             <p>单独<strong>长按</strong>方向键（不按连击节奏）= 持续慢移，不额外耗能量。</p>
                         </section>
-                        <section>
+                        <section data-help="battle target">
                             <h3>攻击与暗器</h3>
                             <ul>
                                 <li>近战：背刺、暴击、连击会提高伤害。</li>
@@ -412,7 +429,7 @@
                                 <li>攻击、防御、技能互斥：举盾时不能攻击/放技能；攻击或技能中也不能举盾。</li>
                             </ul>
                         </section>
-                        <section>
+                        <section data-help="battle">
                             <h3>防御（护盾）</h3>
                             <ul>
                                 <li>远程暗器：<strong>100% 格挡</strong>，不掉血。</li>
@@ -421,11 +438,11 @@
                                 <li>双方<strong>同时</strong>防御：屏幕爱心特效 + 亲亲音效。</li>
                             </ul>
                         </section>
-                        <section>
+                        <section data-help="battle">
                             <h3>能量与技能</h3>
                             <p>能量条会随时间缓慢恢复。快移、冲撞、释放技能都会消耗能量；能量不足时无法快移或放技能（技能约需 35 能量）。</p>
                         </section>
-                        <section>
+                        <section data-help="battle">
                             <h3>天上掉下来的食物</h3>
                             <p>普通食物约每 <strong>5 秒</strong> 掉一种；猫草、塑料袋约每 <strong>2.5 秒</strong> 掉一种。更多食物会落在地上停留一会儿。</p>
                             <ul>
